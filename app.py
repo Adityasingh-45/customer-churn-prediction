@@ -2,6 +2,8 @@ from flask import Flask, render_template, request
 import tensorflow as tf
 import joblib
 import pandas as pd
+import os
+import traceback
 
 app = Flask(__name__)
 
@@ -19,59 +21,73 @@ def home():
 
 @app.route("/predict", methods=["POST"])
 def predict():
+    try:
+        CreditScore = float(request.form["CreditScore"])
+        Geography = request.form["Geography"]
+        Gender = request.form["Gender"]
+        Age = float(request.form["Age"])
+        Tenure = float(request.form["Tenure"])
+        Balance = float(request.form["Balance"])
+        NumOfProducts = float(request.form["NumOfProducts"])
+        HasCrCard = int(request.form["HasCrCard"])
+        IsActiveMember = int(request.form["IsActiveMember"])
+        EstimatedSalary = float(request.form["EstimatedSalary"])
 
-    CreditScore = float(request.form["CreditScore"])
-    Geography = request.form["Geography"]
-    Gender = request.form["Gender"]
-    Age = float(request.form["Age"])
-    Tenure = float(request.form["Tenure"])
-    Balance = float(request.form["Balance"])
-    NumOfProducts = float(request.form["NumOfProducts"])
-    HasCrCard = int(request.form["HasCrCard"])
-    IsActiveMember = int(request.form["IsActiveMember"])
-    EstimatedSalary = float(request.form["EstimatedSalary"])
+        # Create DataFrame
+        df = pd.DataFrame({
+            "CreditScore": [CreditScore],
+            "Geography": [Geography],
+            "Gender": [Gender],
+            "Age": [Age],
+            "Tenure": [Tenure],
+            "Balance": [Balance],
+            "NumOfProducts": [NumOfProducts],
+            "HasCrCard": [HasCrCard],
+            "IsActiveMember": [IsActiveMember],
+            "EstimatedSalary": [EstimatedSalary]
+        })
 
-    # DataFrame
-    df = pd.DataFrame({
-        "CreditScore":[CreditScore],
-        "Geography":[Geography],
-        "Gender":[Gender],
-        "Age":[Age],
-        "Tenure":[Tenure],
-        "Balance":[Balance],
-        "NumOfProducts":[NumOfProducts],
-        "HasCrCard":[HasCrCard],
-        "IsActiveMember":[IsActiveMember],
-        "EstimatedSalary":[EstimatedSalary]
-    })
+        print("\nOriginal Input:")
+        print(df)
 
-    # Encode Gender
-    df["Gender"] = label_encoder.transform(df["Gender"])
+        # Encode Gender
+        df["Gender"] = label_encoder.transform(df["Gender"])
 
-    # Transform Geography
-    x = column_transformer.transform(df)
+        print("\nAfter Gender Encoding:")
+        print(df)
 
-    # Scale
-    x = scaler.transform(x)
+        # One Hot Encoding
+        x = column_transformer.transform(df)
 
-    # Prediction
-    prediction = model.predict(x)
+        print("\nAfter Column Transformer:")
+        print(x)
 
-    probability = prediction[0][0]
+        # Scaling
+        x = scaler.transform(x)
 
-    if probability >= 0.5:
-        result = "Customer Will Exit ❌"
-    else:
-        result = "Customer Will Stay ✅"
+        print("\nAfter Scaling:")
+        print(x)
 
-    return render_template(
-        "index.html",
-        prediction_text=result,
-        probability=round(probability * 100, 2)
-    )
+        # Prediction
+        prediction = model.predict(x)
 
+        probability = float(prediction[0][0])
 
-import os
+        if probability >= 0.5:
+            result = "Customer Will Exit ❌"
+        else:
+            result = "Customer Will Stay ✅"
+
+        return render_template(
+            "index.html",
+            prediction_text=result,
+            probability=round(probability * 100, 2)
+        )
+
+    except Exception as e:
+        traceback.print_exc()
+        return f"<h2>Error:</h2><pre>{str(e)}</pre>"
+
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 5000))
