@@ -4,6 +4,7 @@ import joblib
 import pandas as pd
 import os
 import traceback
+import time
 
 app = Flask(__name__)
 
@@ -22,6 +23,9 @@ def home():
 @app.route("/predict", methods=["POST"])
 def predict():
     try:
+        print("========== Prediction Started ==========")
+
+        print("Step 1")
         CreditScore = float(request.form["CreditScore"])
         Geography = request.form["Geography"]
         Gender = request.form["Gender"]
@@ -33,7 +37,8 @@ def predict():
         IsActiveMember = int(request.form["IsActiveMember"])
         EstimatedSalary = float(request.form["EstimatedSalary"])
 
-        # Create DataFrame
+        print("Step 2")
+
         df = pd.DataFrame({
             "CreditScore": [CreditScore],
             "Geography": [Geography],
@@ -47,29 +52,23 @@ def predict():
             "EstimatedSalary": [EstimatedSalary]
         })
 
-        print("\nOriginal Input:")
-        print(df)
+        print("Step 3")
 
-        # Encode Gender
         df["Gender"] = label_encoder.transform(df["Gender"])
 
-        print("\nAfter Gender Encoding:")
-        print(df)
+        print("Step 4")
 
-        # One Hot Encoding
+        start = time.time()
         x = column_transformer.transform(df)
+        print("Step 5 - Column Transformer Time:", time.time() - start)
 
-        print("\nAfter Column Transformer:")
-        print(x)
-
-        # Scaling
+        start = time.time()
         x = scaler.transform(x)
+        print("Step 6 - Scaling Time:", time.time() - start)
 
-        print("\nAfter Scaling:")
-        print(x)
-
-        # Prediction
-        prediction = model.predict(x)
+        start = time.time()
+        prediction = model.predict(x, verbose=0)
+        print("Step 7 - Prediction Time:", time.time() - start)
 
         probability = float(prediction[0][0])
 
@@ -78,6 +77,8 @@ def predict():
         else:
             result = "Customer Will Stay ✅"
 
+        print("========== Prediction Completed ==========")
+
         return render_template(
             "index.html",
             prediction_text=result,
@@ -85,6 +86,7 @@ def predict():
         )
 
     except Exception as e:
+        print("========== ERROR ==========")
         traceback.print_exc()
         return f"<h2>Error:</h2><pre>{str(e)}</pre>"
 
